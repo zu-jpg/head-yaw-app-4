@@ -991,16 +991,21 @@
       const fz = matrixData[10];
 
       const rollRad = Math.atan2(ux, uy);
-      const rollDeg = normalizeAngle180(rollRad * (180 / Math.PI) - 90);
-      const adjustedRollRad = rollDeg * (Math.PI / 180);
+      let rollDeg = rollRad * (180 / Math.PI);
 
-      const cosR = Math.cos(adjustedRollRad);
-      const sinR = Math.sin(adjustedRollRad);
+      const isPortrait = window.matchMedia && window.matchMedia("(orientation: portrait)").matches;
+      if (isPortrait) {
+        rollDeg = normalizeAngle180(rollDeg + 90);
+      }
+
+      const cosR = Math.cos(rollRad);
+      const sinR = Math.sin(rollRad);
       const fxAligned = fx * cosR - fy * sinR;
       const fyAligned = fx * sinR + fy * cosR;
 
       const yawDeg = Math.atan2(fxAligned, fz) * (180 / Math.PI);
       const pitchDeg = Math.asin(Math.max(-1, Math.min(1, -fyAligned))) * (180 / Math.PI);
+      rollDeg = normalizeAngle180(rollDeg - 90);
 
       return { yawDeg, pitchDeg, rollDeg };
     }
