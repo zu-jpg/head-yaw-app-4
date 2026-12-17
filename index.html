@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>VOR & Eye Calibration Recorder (Vertical)</title>
+  <title>VOR & Eye Calibration Recorder (Vertical / Horizontal Target)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -293,11 +293,11 @@
       display: block;
     }
 
-    /* 距離実測用の上下2点（横中央固定、Y座標はJSで制御） */
+    /* 距離実測用の左右2点（縦中央固定、X座標はJSで制御） */
     .measure-dot {
       display: none;
       position: absolute;
-      left: 50%;
+      top: 50%;
       width: 22px;
       height: 22px;
       transform: translate(-50%, -50%);
@@ -310,9 +310,9 @@
     }
     .measure-label {
       position: absolute;
-      top: 50%;
-      left: 30px;
-      transform: translateY(-50%);
+      top: 28px;
+      left: 50%;
+      transform: translateX(-50%);
       font-size: 0.75rem;
       font-weight: 800;
       color: #ffeb3b;
@@ -322,7 +322,7 @@
       white-space: nowrap;
     }
 
-    /* 注視点（横中央固定、Y座標はJSで制御） */
+    /* 注視点（縦中央固定、X座標はJSで制御） */
     #fixation-dot {
       display: none;
       position: absolute;
@@ -364,7 +364,7 @@
       z-index: 20;
     }
     #timer-overlay.below-dot {
-      top: calc(50% + 105px);
+      top: calc(50% + 92px);
     }
 
     .ring-wrapper {
@@ -459,9 +459,9 @@
 <body>
   <div id="app-root" class="state-idle">
 
-    <!-- 距離実測用2点（上端基準点・下端基準点） -->
-    <div id="measure-dot-top" class="measure-dot"><span id="measure-label-top" class="measure-label">ID -3</span></div>
-    <div id="measure-dot-bottom" class="measure-dot"><span id="measure-label-bottom" class="measure-label">ID +3</span></div>
+    <!-- 距離実測用2点（左端基準点・右端基準点） -->
+    <div id="measure-dot-left" class="measure-dot"><span id="measure-label-left" class="measure-label">ID -3</span></div>
+    <div id="measure-dot-right" class="measure-dot"><span id="measure-label-right" class="measure-label">ID +3</span></div>
 
     <!-- ===== 準備画面 ===== -->
     <div id="setup-screen">
@@ -483,7 +483,7 @@
 
       <!-- 実験モード選択 -->
       <div class="selector-group">
-        <div class="selector-title">実験モード（注視点は上下に移動）</div>
+        <div class="selector-title">実験モード（注視点は左右に移動）</div>
         <div class="btn-row" id="exp-mode-selector">
           <button type="button" class="pill-btn active" data-exp="calib">キャリブレーション<br>(-3〜+3・自動終了)</button>
           <button type="button" class="pill-btn" data-exp="vor">VORモード<br>(2.0Hz ガイド)</button>
@@ -526,13 +526,13 @@
           <div class="legend-item"><span class="swatch red"></span><span>赤：速い（2.6 Hz以上）</span></div>
         </div>
         <div id="legend-calib">
-          <strong>キャリブレーション（縦移動）:</strong><br>
-          導入(6秒)後、上(-3)→下(+3)へ7段階移動。<br>
+          <strong>キャリブレーション（横移動）:</strong><br>
+          導入(6秒)後、左(-3)→右(+3)へ7段階移動。<br>
           各3秒待機＋10秒注視で自動終了。
         </div>
         <div id="legend-valid" style="display: none;">
-          <strong>検証モード（縦移動）:</strong><br>
-          導入(6秒)後、-2, -1, 0, +1, +2の5点を3秒毎に上下ランダム提示（2周・計10回）。
+          <strong>検証モード（横移動）:</strong><br>
+          導入(6秒)後、-2, -1, 0, +1, +2の5点を3秒毎に左右ランダム提示（2周・計10回）。
         </div>
       </div>
 
@@ -585,17 +585,17 @@
     import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
     /* =====================================================================
-       設定パラメータ（縦画面・上下方向移動）
+       設定パラメータ（縦画面・左右方向移動）
        ===================================================================== */
     const CONFIG = {
       PRE_REC_COUNTDOWN_SEC: 3,
       INTRO_FRONT_SEC: 3,
       INTRO_SHAKE_SEC: 3,
 
-      // キャリブレーション・検証モード共通のID範囲と画面上下余白（中央0、上マイナス、下プラス）
+      // キャリブレーション・検証モード共通のID範囲と画面左右余白（中央0、左マイナス、右プラス）
       ID_MIN: -3,
       ID_MAX: 3,
-      TARGET_MARGIN_Y: 0.10,
+      TARGET_MARGIN_X: 0.08,
 
       // キャリブレーション：7段階（-3, -2, -1, 0, +1, +2, +3）
       CALIB_STEPS: 7,
@@ -638,10 +638,10 @@
     const chkRecordCsv = document.getElementById("chk-record-csv");
     const statusLabel = document.getElementById("status-label");
 
-    const measureDotTop = document.getElementById("measure-dot-top");
-    const measureDotBottom = document.getElementById("measure-dot-bottom");
-    const measureLabelTop = document.getElementById("measure-label-top");
-    const measureLabelBottom = document.getElementById("measure-label-bottom");
+    const measureDotLeft = document.getElementById("measure-dot-left");
+    const measureDotRight = document.getElementById("measure-dot-right");
+    const measureLabelLeft = document.getElementById("measure-label-left");
+    const measureLabelRight = document.getElementById("measure-label-right");
 
     const expModeButtons = document.querySelectorAll("#exp-mode-selector .pill-btn");
     const camModeButtons = document.querySelectorAll("#cam-mode-selector .pill-btn");
@@ -692,9 +692,9 @@
     let sessionAbortController = null;
     let currentPhase = "idle"; // "idle" | "countdown" | "intro_front" | "intro_shake" | "calib_cool" | "calib_gaze" | "vor" | "valid"
 
-    // 現在の注視点状態（中心0、下+、上-）
+    // 現在の注視点状態（中心0、右+、左-）
     let currentTargetId = null;     // 数値（-3〜+3, -2〜+2, 0）または null
-    let currentTargetNormY = null;  // 0.0〜1.0 または null
+    let currentTargetNormX = null;  // 0.0〜1.0 または null
 
     // 距離実測2点表示フラグ
     let isMeasure2PtsShown = false;
@@ -730,7 +730,7 @@
     let metronomeTimer = null;
 
     /* =====================================================================
-       注視点ID・座標変換ヘルパー（中心0、下+、上-）
+       注視点ID・座標変換ヘルパー（中心0、右+、左-）
        ===================================================================== */
     function formatSignedId(id) {
       if (id === null || id === undefined || Number.isNaN(id)) return "";
@@ -739,49 +739,49 @@
       return num > 0 ? `+${cleanStr}` : cleanStr;
     }
 
-    function normYFromFraction(t) {
-      return CONFIG.TARGET_MARGIN_Y + (1.0 - 2 * CONFIG.TARGET_MARGIN_Y) * t;
+    function normXFromFraction(t) {
+      return CONFIG.TARGET_MARGIN_X + (1.0 - 2 * CONFIG.TARGET_MARGIN_X) * t;
     }
 
     /**
      * 段階数 totalSteps に応じて [ID_MIN, ID_MAX] を等分割し、
-     * 符号付きIDと正規化Y座標（上→下）を返す
+     * 符号付きIDと正規化X座標（左→右）を返す
      */
     function getTargetSpecByIndex(index, totalSteps) {
       const t = (totalSteps <= 1) ? 0.5 : index / (totalSteps - 1);
       const rawId = CONFIG.ID_MIN + (CONFIG.ID_MAX - CONFIG.ID_MIN) * t;
       const id = Number(rawId.toFixed(4));
-      const normY = normYFromFraction(t);
-      return { id, normY };
+      const normX = normXFromFraction(t);
+      return { id, normX };
     }
 
     function getTargetSpecById(id) {
       const span = CONFIG.ID_MAX - CONFIG.ID_MIN;
       const t = (span === 0) ? 0.5 : (id - CONFIG.ID_MIN) / span;
-      const normY = normYFromFraction(t);
-      return { id, normY };
+      const normX = normXFromFraction(t);
+      return { id, normX };
     }
 
     /* =====================================================================
-       距離実測用2点表示の制御（上下基準点）
+       距離実測用2点表示の制御（左右基準点）
        ===================================================================== */
     function updateMeasureDotsPosition() {
       if (!isMeasure2PtsShown || sessionActive) {
-        measureDotTop.style.display = "none";
-        measureDotBottom.style.display = "none";
+        measureDotLeft.style.display = "none";
+        measureDotRight.style.display = "none";
         return;
       }
 
-      const topSpec = getTargetSpecById(CONFIG.ID_MIN);
-      const bottomSpec = getTargetSpecById(CONFIG.ID_MAX);
+      const leftSpec = getTargetSpecById(CONFIG.ID_MIN);
+      const rightSpec = getTargetSpecById(CONFIG.ID_MAX);
 
-      measureDotTop.style.top = `${(topSpec.normY * 100).toFixed(3)}%`;
-      measureLabelTop.textContent = `ID ${formatSignedId(topSpec.id)} (上)`;
-      measureDotTop.style.display = "block";
+      measureDotLeft.style.left = `${(leftSpec.normX * 100).toFixed(3)}%`;
+      measureLabelLeft.textContent = `ID ${formatSignedId(leftSpec.id)} (左)`;
+      measureDotLeft.style.display = "block";
 
-      measureDotBottom.style.top = `${(bottomSpec.normY * 100).toFixed(3)}%`;
-      measureLabelBottom.textContent = `ID ${formatSignedId(bottomSpec.id)} (下)`;
-      measureDotBottom.style.display = "block";
+      measureDotRight.style.left = `${(rightSpec.normX * 100).toFixed(3)}%`;
+      measureLabelRight.textContent = `ID ${formatSignedId(rightSpec.id)} (右)`;
+      measureDotRight.style.display = "block";
     }
 
     btnMeasure2Pts.addEventListener("click", () => {
@@ -871,17 +871,17 @@
     /* =====================================================================
        注視点と円形カウントダウンアニメーション制御
        ===================================================================== */
-    function setFixationTarget(targetId, normalizedY) {
+    function setFixationTarget(targetId, normalizedX) {
       currentTargetId = targetId;
-      currentTargetNormY = normalizedY;
-      fixationDot.style.left = "50%";
-      fixationDot.style.top = `${(normalizedY * 100).toFixed(3)}%`;
+      currentTargetNormX = normalizedX;
+      fixationDot.style.left = `${(normalizedX * 100).toFixed(3)}%`;
+      fixationDot.style.top = "50%";
       fixationDot.style.display = "block";
     }
 
     function clearFixationTarget() {
       currentTargetId = null;
-      currentTargetNormY = null;
+      currentTargetNormX = null;
       fixationDot.style.display = "none";
     }
 
@@ -1133,13 +1133,13 @@
 
       const elapsedSec = ((nowMs - recordingStartTime) / 1000).toFixed(4);
       const targetIdStr = (currentTargetId !== null) ? `${currentTargetId}` : "";
-      const targetNormYStr = (currentTargetNormY !== null) ? currentTargetNormY.toFixed(4) : "";
+      const targetNormXStr = (currentTargetNormX !== null) ? currentTargetNormX.toFixed(4) : "";
 
       csvRows.push([
         elapsedSec,
         currentPhase,
         targetIdStr,
-        targetNormYStr,
+        targetNormXStr,
         rawYaw.toFixed(3),
         smoothYaw.toFixed(3),
         pitchDeg.toFixed(3),
@@ -1241,7 +1241,7 @@
     function startMediaRecording() {
       recordedChunks = [];
       csvRows = [
-        "elapsed_sec,phase,target_id,target_norm_y,raw_yaw_deg,smoothed_yaw_deg,pitch_deg,roll_deg,freq_hz"
+        "elapsed_sec,phase,target_id,target_norm_x,raw_yaw_deg,smoothed_yaw_deg,pitch_deg,roll_deg,freq_hz"
       ];
       recordingStartTime = performance.now();
 
@@ -1269,7 +1269,7 @@
         const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
 
         downloadVideo.href = url;
-        downloadVideo.download = `${selectedExpMode}_vertical_${cfg.label}_${timestamp}.${ext}`;
+        downloadVideo.download = `${selectedExpMode}_vertical_h_${cfg.label}_${timestamp}.${ext}`;
         downloadVideo.textContent = `動画を保存 (${cfg.label} / ${(blob.size / 1024 / 1024).toFixed(1)} MB)`;
 
         if (chkRecordCsv.checked && csvRows.length > 1) {
@@ -1277,7 +1277,7 @@
           const csvBlob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
           const csvUrl = URL.createObjectURL(csvBlob);
           downloadCsv.href = csvUrl;
-          downloadCsv.download = `${selectedExpMode}_vertical_angles_${timestamp}.csv`;
+          downloadCsv.download = `${selectedExpMode}_vertical_h_angles_${timestamp}.csv`;
           downloadCsv.textContent = `CSVを保存 (${csvRows.length - 1}行)`;
           downloadCsv.style.display = "inline-block";
         } else {
@@ -1290,7 +1290,7 @@
           const txtUrl = URL.createObjectURL(txtBlob);
 
           downloadOrder.href = txtUrl;
-          downloadOrder.download = `valid_vertical_order_${timestamp}.txt`;
+          downloadOrder.download = `valid_vertical_h_order_${timestamp}.txt`;
           downloadOrder.style.display = "inline-block";
 
           const minId = formatSignedId(CONFIG.ID_MIN);
@@ -1316,14 +1316,14 @@
       }
     }
 
-    // 1. キャリブレーションモード（上:-3 〜 中央:0 〜 下:+3）
+    // 1. キャリブレーションモード（左:-3 〜 中央:0 〜 右:+3）
     async function runCalibrationMode(signal) {
       setBackgroundState("state-gray");
 
       const steps = CONFIG.CALIB_STEPS;
       for (let i = 0; i < steps; i++) {
-        const { id, normY } = getTargetSpecByIndex(i, steps);
-        setFixationTarget(id, normY);
+        const { id, normX } = getTargetSpecByIndex(i, steps);
+        setFixationTarget(id, normX);
 
         currentPhase = "calib_cool";
         await runTimerAnimation(CONFIG.CALIB_COOL_SEC, `位置 ${formatSignedId(id)} (${i + 1}/${steps})`, true, signal);
@@ -1346,7 +1346,7 @@
       });
     }
 
-    // 3. 検証モード（-2, -1, 0, +1, +2 の5点を3秒毎に上下ランダム×2周・1か所目は中心0以外・連続重複なし）
+    // 3. 検証モード（-2, -1, 0, +1, +2 の5点を3秒毎に左右ランダム×2周・1か所目は中心0以外・連続重複なし）
     async function runValidationMode(signal) {
       currentPhase = "valid";
       setBackgroundState("state-gray");
@@ -1379,8 +1379,8 @@
 
       for (let step = 0; step < totalSteps; step++) {
         const targetId = validationSequence[step];
-        const { normY } = getTargetSpecById(targetId);
-        setFixationTarget(targetId, normY);
+        const { normX } = getTargetSpecById(targetId);
+        setFixationTarget(targetId, normX);
         await sleepAbortable(CONFIG.VALID_STEP_SEC, signal);
       }
     }
